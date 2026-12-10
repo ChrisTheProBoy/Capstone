@@ -147,6 +147,21 @@ DSP-1001,MFG-001,DLR-101,UREA-46,600,rake,2026-11-03
 `dealer_id,product_id,quantity`. `data/physical_counts.csv` uses
 `period,dealer_id,product_id,physical_stock`.
 
+## Create the GitHub repository
+
+The GitHub CLI is installed, but this computer is not signed in to GitHub yet.
+After a sign-in, run the setup script from the project folder:
+
+```powershell
+gh auth login
+powershell -NoProfile -ExecutionPolicy Bypass -File scripts/create_github_repo.ps1
+```
+
+The script creates the public `Capstone` repository, pushes `main`, invites
+`dan-jose2006` with **admin** (the highest role GitHub offers, so the leader
+can manage the repo and the team) and invites `chrisderick4626e` with write
+access. Every member must accept the email invitation.
+
 ## Team
 
 | Member | Role |
