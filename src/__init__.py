@@ -1,4 +1,22 @@
-"""PS-200 transaction and integration engine."""
+"""PS-200 transaction, integration, inventory, and reconciliation engine."""
+
+from .inventory import (  # noqa: F401
+    Inventory,
+    InventoryEngine,
+    acknowledge_receipt,
+    deduct_stock,
+    get_available_stock,
+    get_engine,
+    load_dispatches,
+    load_opening_stock,
+    load_physical_counts,
+    reconcile_stock,
+    record_transfer,
+    reset_engine,
+    to_jsonable,
+    use_engine,
+    validate_stock,
+)
 
 __all__ = [
     "common",
@@ -8,4 +26,19 @@ __all__ = [
     "diversion",
     "claims",
     "report_generator",
+    "Inventory",
+    "InventoryEngine",
+    "load_dispatches",
+    "load_opening_stock",
+    "load_physical_counts",
+    "acknowledge_receipt",
+    "get_available_stock",
+    "validate_stock",
+    "deduct_stock",
+    "record_transfer",
+    "reconcile_stock",
+    "get_engine",
+    "use_engine",
+    "reset_engine",
+    "to_jsonable",
 ]

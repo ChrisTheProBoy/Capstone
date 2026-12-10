@@ -1,0 +1,197 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>PS-200 · Inventory & Reconciliation Engine</title>
+  <meta name="description" content="Fertiliser DBT dealer stock reconciliation and diversion detection dashboard." />
+  <link rel="stylesheet" href="/style.css" />
+</head>
+<body>
+  <div class="aurora" aria-hidden="true">
+    <span class="orb orb-a"></span>
+    <span class="orb orb-b"></span>
+    <span class="orb orb-c"></span>
+    <span class="glow"></span>
+  </div>
+
+  <header class="topbar glass">
+    <div class="brand">
+      <div class="logo" aria-hidden="true">◈</div>
+      <div class="brand-text">
+        <strong>PS-200</strong>
+        <span>Fertiliser DBT</span>
+      </div>
+    </div>
+    <nav class="tabs" aria-label="Sections">
+      <a class="tab active" href="#stock">Inventory</a>
+      <a class="tab" href="#reconciliation">Reconciliation</a>
+      <a class="tab" href="#receipts">Receipts</a>
+      <a class="tab" href="#transfers">Transfers</a>
+    </nav>
+    <div class="live"><span class="dot"></span> Live ledger</div>
+  </header>
+
+  <main>
+    <section class="hero">
+      <p class="eyebrow glass-chip"><span class="spark"></span> Module 2 · Inventory Engine · <span id="heroPeriod">2026-11</span></p>
+      <h1>Every bag,<br /><span class="gradient">accounted for.</span></h1>
+      <p class="lede">
+        Manufacturer dispatches, POS acknowledgements and physical counts in one
+        Decimal-safe ledger. Stock gate, 0.5% tolerance and subsidy recovery under
+        BR-07 and BR-08.
+      </p>
+      <div class="hero-actions">
+        <a class="btn primary" href="#gate">Open stock gate</a>
+        <a class="btn ghost" href="#reconciliation">View reconciliation</a>
+      </div>
+      <div class="pills">
+        <span class="pill">BR-07 · Stock gate</span>
+        <span class="pill">BR-08 · Reconciliation</span>
+        <span class="pill">Decimal money</span>
+      </div>
+    </section>
+
+    <section class="kpis" id="kpis" aria-label="Key figures">
+      <article class="glass kpi reveal">
+        <p class="kpi-label">Book stock</p>
+        <p class="kpi-value"><span data-kpi="book_stock">0</span><span class="unit">bags</span></p>
+        <p class="kpi-note">Across <span data-kpi="positions">0</span> dealer-product ledgers</p>
+        <div class="kpi-fill fill-a"></div>
+      </article>
+      <article class="glass kpi reveal">
+        <p class="kpi-label">Pending receipts</p>
+        <p class="kpi-value"><span data-kpi="pending_bags">0</span><span class="unit">bags</span></p>
+        <p class="kpi-note"><span data-kpi="pending_receipts">0</span> receipts not yet acknowledged</p>
+        <div class="kpi-fill fill-b"></div>
+      </article>
+      <article class="glass kpi reveal">
+        <p class="kpi-label">Recovery due</p>
+        <p class="kpi-value">₹<span data-kpi="recovery_total">0</span></p>
+        <p class="kpi-note">On <span data-kpi="recovery_count">0</span> count(s) above tolerance</p>
+        <div class="kpi-fill fill-c"></div>
+      </article>
+      <article class="glass kpi reveal">
+        <p class="kpi-label">In transit</p>
+        <p class="kpi-value"><span data-kpi="in_transit">0</span><span class="unit">loads</span></p>
+        <p class="kpi-note">Inter-district, not yet received</p>
+        <div class="kpi-fill fill-d"></div>
+      </article>
+    </section>
+
+    <section class="grid">
+      <div class="col">
+        <section class="glass card" id="stock">
+          <div class="card-head">
+            <div>
+              <h2>Product-wise stock</h2>
+              <p class="sub">Opening + acknowledged receipts − sales − transfers out + transfers in</p>
+            </div>
+            <span class="badge badge-neutral" id="dealerCount">—</span>
+          </div>
+          <div class="chips" id="dealerChips" role="tablist" aria-label="Dealer"></div>
+          <div class="stock-list" id="stockRows"></div>
+        </section>
+
+        <section class="glass card" id="reconciliation">
+          <div class="card-head">
+            <div>
+              <h2>Reconciliation</h2>
+              <p class="sub">Variance beyond 0.5% of monthly throughput becomes recoverable</p>
+            </div>
+            <span class="badge badge-warn" id="periodBadge">—</span>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Dealer · Product</th>
+                  <th class="num">Book</th>
+                  <th class="num">Physical</th>
+                  <th class="num">Variance</th>
+                  <th class="num">Tolerance</th>
+                  <th class="num">Excess</th>
+                  <th class="num">Recovery</th>
+                </tr>
+              </thead>
+              <tbody id="reconRows"></tbody>
+            </table>
+          </div>
+        </section>
+      </div>
+
+      <div class="col">
+        <section class="glass card" id="gate">
+          <div class="card-head">
+            <div>
+              <h2>Stock gate</h2>
+              <p class="sub">BR-07 · never sell more than POS book stock</p>
+            </div>
+            <span class="badge badge-good">Live</span>
+          </div>
+          <form class="gate-form" id="gateForm">
+            <label>
+              <span>Dealer</span>
+              <select id="gateDealer" required></select>
+            </label>
+            <label>
+              <span>Product</span>
+              <select id="gateProduct" required></select>
+            </label>
+            <label>
+              <span>Requested bags</span>
+              <input id="gateQty" type="number" min="1" step="1" value="10" required />
+            </label>
+            <button class="btn primary wide" type="submit">Validate &amp; accept</button>
+          </form>
+          <div class="gate-result" id="gateResult" aria-live="polite">
+            <p class="placeholder">Enter a quantity to test the gate.</p>
+          </div>
+        </section>
+
+        <section class="glass card" id="receipts">
+          <div class="card-head">
+            <div>
+              <h2>Receipts</h2>
+              <p class="sub">Saleable only after POS acknowledgement</p>
+            </div>
+            <span class="badge badge-neutral" id="receiptCount">—</span>
+          </div>
+          <ul class="list" id="receiptList"></ul>
+        </section>
+
+        <section class="glass card" id="transfers">
+          <div class="card-head">
+            <div>
+              <h2>Transfers</h2>
+              <p class="sub">Dealer to dealer, inter-district in transit</p>
+            </div>
+          </div>
+          <ul class="list" id="transferList"></ul>
+        </section>
+
+        <section class="glass card" id="activity">
+          <div class="card-head">
+            <div>
+              <h2>Ledger activity</h2>
+              <p class="sub">Append-only stock movement</p>
+            </div>
+          </div>
+          <ul class="list ledger" id="ledgerList"></ul>
+        </section>
+      </div>
+    </section>
+
+    <footer>
+      <span>PS-200 · AI-005 · Fertiliser DBT Subsidy</span>
+      <span class="dot-sep"></span>
+      <span>Module 2 of 4 · Capstone</span>
+      <span class="dot-sep"></span>
+      <span>Demo data, in-memory engine</span>
+    </footer>
+  </main>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+  <script src="/app.js"></script>
+</body>
+</html>
