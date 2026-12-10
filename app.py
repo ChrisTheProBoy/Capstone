@@ -180,8 +180,8 @@ class Handler(BaseHTTPRequestHandler):
 
 
 def main() -> None:
-    host = os.environ.get("HOST", "127.0.0.1")
-    port = int(os.environ.get("PORT", "8000"))
+    host = os.environ.get("PS200_HOST", "127.0.0.1")
+    port = int(os.environ.get("PS200_PORT", "8000"))
     server = ThreadingHTTPServer((host, port), Handler)
     print(f"PS-200 Inventory & Reconciliation dashboard: http://{host}:{port}")
     try:

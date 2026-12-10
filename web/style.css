@@ -276,7 +276,7 @@ h1 {
 }
 .stock-row:hover { background: rgba(255, 255, 255, 0.05); border-color: rgba(255, 255, 255, 0.14); transform: translateX(2px); }
 .stock-head { display: flex; align-items: center; justify-content: space-between; gap: 14px; margin-bottom: 14px; }
-.stock-id { display: flex; align-items: center; gap: 12px; min-width: 0; }
+.stock-id { display: flex; align-items: center; gap: 12px; min-width: 0; flex: 1; }
 .product-dot {
   width: 34px; height: 34px; flex: none;
   border-radius: 10px;
@@ -285,11 +285,11 @@ h1 {
   background: linear-gradient(135deg, hsl(var(--h, 170) 80% 70%), hsl(calc(var(--h, 170) + 45) 80% 72%));
   box-shadow: 0 6px 18px -8px hsl(var(--h, 170) 80% 60% / 0.8);
 }
-.stock-id strong { display: block; font-size: 13.5px; }
-.stock-id span { display: block; font-size: 11px; color: var(--faint); margin-top: 2px; }
+.stock-id strong { display: block; font-size: 13.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.stock-id span { display: block; font-size: 11px; color: var(--faint); margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .stock-book { text-align: right; flex: none; }
 .stock-book strong { display: block; font-size: 24px; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
-.stock-book span { font-size: 10.5px; color: var(--faint); text-transform: uppercase; letter-spacing: 0.08em; }
+.stock-book span { font-size: 10px; color: var(--faint); text-transform: uppercase; letter-spacing: 0.06em; white-space: nowrap; }
 .bar { height: 6px; border-radius: 999px; background: rgba(255, 255, 255, 0.07); overflow: hidden; margin-bottom: 16px; }
 .bar-in {
   display: block; height: 100%; border-radius: inherit;
@@ -480,7 +480,7 @@ footer {
   .grid { grid-template-columns: minmax(0, 1fr); }
   .kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .topbar { flex-wrap: wrap; }
-  .tabs { order: 3; width: 100%; margin-left: 0; overflow-x: auto; }
+  .tabs { order: 3; width: 100%; margin-left: 0; flex-wrap: wrap; justify-content: flex-start; }
   .live { margin-left: auto; }
 }
 @media (max-width: 620px) {
@@ -490,6 +490,13 @@ footer {
   .stock-stats { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .kpi-value { font-size: 30px; }
   .card { padding: 18px; }
+  .tab { font-size: 11.5px; padding: 6px 10px; }
+  .stock-book strong { font-size: 20px; }
+  .item { flex-wrap: wrap; }
+  .item-main { flex: 1 1 150px; }
+  .item-side { margin-left: auto; }
+  .item-main strong, .item-main span { white-space: normal; }
+  .live { font-size: 10.5px; }
 }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }
