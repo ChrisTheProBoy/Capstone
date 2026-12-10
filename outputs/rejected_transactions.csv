@@ -1,0 +1,10 @@
+transaction_id,decision_id,dealer_id,farmer_id,product_id,sale_date,sale_time,requested_quantity,accepted_quantity,rejected_quantity,status,rule_id,reason
+T002,DEC-000005,D001,F002,P001,2026-07-06,10:05:00,3.000,0.000,3.000,REJECTED,BR-01,selling price 1300.00 exceeds MRP 1200.00 for product P001
+T003,DEC-000006,D001,F003,P001,2026-07-06,10:10:00,4.000,0.000,4.000,REJECTED,BR-02,authentication status FAILED is not SUCCESS
+T004,DEC-000007,D001,F004,P001,2026-07-06,10:15:00,25.000,0.000,25.000,REJECTED,BR-03,requested 25.000 bags exceeds per-transaction cap 20.000
+T006,DEC-000009,D001,F005,P001,2026-07-07,11:10:00,10.000,5.000,5.000,PARTIAL,BR-04,requested 10.000 bags exceeds remaining seasonal allowance 5.000
+T009,DEC-000012,D004,F008,P001,2026-07-09,09:00:00,5.000,0.000,5.000,REJECTED,BR-05,insufficient stock: available 0.000 bags for D004/P001
+T010,DEC-000013,D003,F009,P001,2026-07-09,09:30:00,2.000,0.000,2.000,REJECTED,BR-08,dealer status INACTIVE
+T018,DEC-000021,D002,F005,P002,2026-07-12,15:20:00,1.000,0.000,1.000,REJECTED,BR-04,farmer seasonal allowance is exhausted
+T036,DEC-000001,D001,F001,P001,2026-07-14,10:00:00,0.000,0.000,0.000,REJECTED,DATA-INVALID,quantity: missing
+T001,DEC-000002,D001,F001,P001,2026-07-06,10:00:00,5.000,0.000,5.000,REJECTED,DATA-DUPLICATE,duplicate transaction_id (first seen on line 2)

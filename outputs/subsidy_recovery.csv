@@ -1,0 +1,2 @@
+recovery_id,dealer_id,manufacturer_id,product_id,month,shortage_quantity,subsidy_per_bag,recovery_amount,source,rule_id,status
+REC-00001,D002,M001,P001,2026-07,0.250,150.50,38.00,STOCK_RECONCILIATION,BR-10,RECOVERED_FROM_HOLDBACK

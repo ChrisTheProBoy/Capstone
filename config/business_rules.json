@@ -1,0 +1,24 @@
+{
+  "policy_year": "2026-27",
+  "per_transaction_cap_bags": "20",
+  "seasonal_allowance_bags": "100",
+  "allowed_authentication_types": ["AADHAAR", "BIOMETRIC", "OTP"],
+  "seasons": [
+    {"name": "KHARIF", "start_month": 6, "end_month": 10},
+    {"name": "RABI", "start_month": 11, "end_month": 3},
+    {"name": "ZAID", "start_month": 4, "end_month": 5}
+  ],
+  "diversion": {
+    "single_day_bag_limit": "25",
+    "concentration_share_limit": "0.50",
+    "concentration_top_n": 20,
+    "concentration_min_buyers": 21,
+    "sales_per_hour_limit": 10,
+    "flags_for_suspension": 2
+  },
+  "claims": {
+    "initial_payment_share": "0.95",
+    "holdback_share": "0.05",
+    "week_starts_on": "MONDAY"
+  }
+}

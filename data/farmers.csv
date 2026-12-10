@@ -1,0 +1,12 @@
+farmer_id,farmer_name,district,state,status,seasonal_allowance_bags
+F001,Ramesh Patil,Nashik,Maharashtra,ACTIVE,
+F002,Sunil Jadhav,Nashik,Maharashtra,ACTIVE,
+F003,Anita Deshmukh,Pune,Maharashtra,ACTIVE,
+F004,Vikram Shinde,Pune,Maharashtra,ACTIVE,
+F005,Meena Kulkarni,Satara,Maharashtra,ACTIVE,20
+F006,Arjun Pawar,Kolhapur,Maharashtra,ACTIVE,
+F007,Kavita More,Sangli,Maharashtra,ACTIVE,
+F008,Rajesh Gaikwad,Nashik,Maharashtra,ACTIVE,
+F009,Pooja Bhosale,Pune,Maharashtra,ACTIVE,
+F010,Suresh Chavan,Satara,Maharashtra,ACTIVE,
+F011,Dilip Naik,Nashik,Maharashtra,INACTIVE,

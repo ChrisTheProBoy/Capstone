@@ -1,0 +1,4 @@
+claim_id,manufacturer_id,month,week_count,sales_count,accepted_quantity,subsidy_quantity,gross_subsidy,initial_payment_95,holdback_5,recovered_amount,holdback_released,unrecovered_shortage,held_subsidy_suspended_dealers,weekly_claim_ids,status,rule_id
+MCLM-M001-2026-06,M001,2026-06,1,1,2.000,2.000,301.00,286.00,15.00,0.00,15.00,0.00,0.00,WCLM-M001-2026-06-15,SETTLED,BR-10
+MCLM-M001-2026-07,M001,2026-07,2,1,10.000,10.000,1505.00,1430.00,75.00,38.00,37.00,0.00,10235.00,WCLM-M001-2026-07-06;WCLM-M001-2026-07-13,SETTLED,BR-10
+MCLM-M002-2026-07,M002,2026-07,1,11,18.000,18.000,1800.00,1710.00,90.00,0.00,90.00,0.00,0.00,WCLM-M002-2026-07-06,SETTLED,BR-10

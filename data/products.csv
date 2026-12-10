@@ -1,0 +1,4 @@
+product_id,product_name,manufacturer_id,mrp,subsidy_per_bag,unit
+P001,Urea 45kg,M001,1200.00,150.50,BAG
+P002,DAP 50kg,M002,900.00,100.00,BAG
+P003,Potash 50kg,M001,1100.00,75.25,BAG

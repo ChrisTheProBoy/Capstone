@@ -1,0 +1,2 @@
+dealer_id,month,flag_count,checks,flag_ids,rule_id,status,action
+D001,2026-07,2,A;C,FLG-00001;FLG-00002,BR-09,SUSPENDED,SUBSIDY_CLAIMS_HELD_PENDING_INSPECTION

@@ -1,0 +1,3 @@
+flag_id,dealer_id,month,check_code,check_name,subject,metric,threshold,detail,transaction_count,quantity_bags,rule_id,status
+FLG-00001,D001,2026-07,A,FARMER_DAILY_VOLUME,F002,30.000,25.000,"farmer F002 bought 30.000 bags on 2026-07-11 (2 sales, limit 25.000)",2,30.000,BR-09,OPEN
+FLG-00002,D001,2026-07,C,POS_HOURLY_VELOCITY,DEV01,11,10,POS device DEV01 recorded 11 sales in hour 2026-07-13T16 (limit 10),11,11.000,BR-09,OPEN

@@ -1,0 +1,72 @@
+PS-200 TRANSACTION & INTEGRATION ENGINE - EXECUTION SUMMARY
+==============================================================
+Run timestamp          : 2026-12-09 22:48:24
+Data directory         : D:\capstone\data
+Output directory       : D:\capstone\outputs
+Policy year            : 2026-27
+
+INPUT
+--------------------------------------------------------------
+Input files loaded     : farmers.csv, dealers.csv, products.csv, manufacturers.csv, pos_devices.csv, inventory.csv, stock_reconciliation.csv, pos_sales.csv
+POS sales read         : 36
+Malformed/duplicate    : 2
+
+TRANSACTION DECISIONS
+--------------------------------------------------------------
+Transactions processed : 38
+Accepted in full       : 29
+Partially accepted     : 1
+Rejected               : 8
+Requested quantity     : 150.000 bags
+Accepted quantity      : 100.000 bags
+Rejected quantity      : 50.000 bags
+Subsidy quantity       : 100.000 bags
+Subsidy value          : 13840.00 INR
+
+REJECTION REASONS
+--------------------------------------------------------------
+BR-01                 : 1
+BR-02                 : 1
+BR-03                 : 1
+BR-04                 : 2
+BR-05                 : 1
+BR-08                 : 1
+DATA-DUPLICATE        : 1
+DATA-INVALID          : 1
+
+DIVERSION (BR-09)
+--------------------------------------------------------------
+Flags raised           : 2
+Suspended dealers      : 1
+Held subsidy (susp.)   : 10235.00 INR
+
+MANUFACTURER CLAIMS (BR-10)
+--------------------------------------------------------------
+Weekly claims          : 4
+Monthly settlements    : 3
+Gross subsidy          : 3606.00 INR
+Initial payment (95%)  : 3426.00 INR
+Holdback (5%)          : 180.00 INR
+Recovered              : 38.00 INR
+Holdback released      : 142.00 INR
+Duplicate claims blocked: 0
+
+STOCK
+--------------------------------------------------------------
+Stock positions        : 7
+Physical counts        : 2
+Shortage quantity      : 0.250 bags
+
+OUTPUT FILES
+--------------------------------------------------------------
+dealer_reconciliation.csv         : 7 row(s)
+diversion_flags.csv               : 2 row(s)
+manufacturer_payments.csv         : 7 row(s)
+monthly_manufacturer_claims.csv   : 3 row(s)
+rejected_transactions.csv         : 9 row(s)
+sale_decisions.csv                : 38 row(s)
+subsidy_recovery.csv              : 1 row(s)
+suspended_dealers.csv             : 1 row(s)
+weekly_manufacturer_claims.csv    : 4 row(s)
+
+STATUS: COMPLETED

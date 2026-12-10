@@ -1,0 +1,8 @@
+dealer_id,product_id,opening_stock_bags
+D001,P001,100
+D001,P002,50
+D001,P003,30
+D002,P001,40
+D002,P002,20
+D003,P001,10
+D004,P001,0

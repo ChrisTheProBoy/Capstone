@@ -1,0 +1,5 @@
+dealer_id,dealer_name,district,state,status
+D001,Nashik Agro Centre,Nashik,Maharashtra,ACTIVE
+D002,Pune Krishi Bhandar,Pune,Maharashtra,ACTIVE
+D003,Satara Farm Store,Satara,Maharashtra,INACTIVE
+D004,Kolhapur Agri Depot,Kolhapur,Maharashtra,ACTIVE
