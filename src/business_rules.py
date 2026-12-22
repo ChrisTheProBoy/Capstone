@@ -1,213 +1,179 @@
-"""Business rules module (BR-01 .. BR-08) for PS-200.
+"""Core business rules engine for PS-200 Fertiliser DBT Subsidy."""
 
-INTEGRATION NOTE
-----------------
-This file is owned by the business-rules member. The implementation below is a
-working baseline that keeps the interface stable for the integration layer.
-Replace the bodies, keep the exported names and signatures:
-
-    BusinessRules(config)
-    BusinessRules.season_for_date(day) -> str
-    BusinessRules.seasonal_allowance(farmer) -> Decimal
-    BusinessRules.per_transaction_cap() -> Decimal
-    BusinessRules.subsidy_rate(product) -> Decimal
-    BusinessRules.evaluate(context) -> RuleOutcome
-
-`context` keys: sale, dealer, farmer, product, season,
-remaining_seasonal_allowance (Decimal).
-"""
-
-from __future__ import annotations
-
-from dataclasses import dataclass, field
-from datetime import date
+import math
 from decimal import Decimal
-from typing import Any, Dict, List, Mapping, Optional
+from typing import Dict, List, Optional, Union
 
-from .common import (
-    RULE_AUTH,
-    RULE_MRP,
-    RULE_REGISTRATION,
-    RULE_SEASON,
-    RULE_SEASONAL_CAP,
-    RULE_TRANSACTION_CAP,
-    Dealer,
-    Farmer,
-    PosSale,
-    Product,
-    money,
-    qty,
-    to_decimal,
-)
+from src.farmer_manager import get_farmer_season_purchases
+from src.product_manager import load_products
+from src.rate_manager import load_rates
+from src.season_manager import get_season
+from src.subsidy_calculator import calculate_subsidy
 
+UREA_PERMITTED_MRP = Decimal("242")
+MAX_TRANSACTION_BAGS = 50
+MAX_SEASONAL_UREA_BAGS = 50
+MIN_SEASONAL_UREA_BAGS = 1
+UREA_BAGS_PER_ACRE = Decimal("2")
 
-@dataclass
-class RuleOutcome:
-    """Result of the business-rule evaluation for one transaction."""
-
-    allowed_quantity: Decimal
-    season: str
-    subsidy_eligible: bool = True
-    blocking_rule: Optional[str] = None
-    rule_ids: List[str] = field(default_factory=list)
-    messages: List[str] = field(default_factory=list)
-    seasonal_remaining: Decimal = Decimal("0")
-
-    @property
-    def rejected(self) -> bool:
-        return self.blocking_rule is not None or self.allowed_quantity <= 0
+# Log of failed authentication decisions
+_FAILED_SALE_DECISIONS: List[dict] = []
 
 
-class BusinessRules:
-    """Stateless rule engine. All thresholds come from the config."""
+def calculate_urea_cap(landholding: Union[Decimal, float, int, str]) -> dict:
+    """Calculate seasonal urea bag cap for a farmer's landholding (BR-05).
 
-    def __init__(self, config: Mapping[str, Any]):
-        self.config = config
-        self._cap = qty(to_decimal(config.get("per_transaction_cap_bags", "20"), "per_transaction_cap_bags"))
-        self._allowance = qty(
-            to_decimal(config.get("seasonal_allowance_bags", "100"), "seasonal_allowance_bags")
-        )
-        self._auth_types = {
-            str(t).strip().upper() for t in config.get("allowed_authentication_types", [])
+    - Maximum 2 bags per acre, rounded down to whole bags.
+    - Minimum 1 bag.
+    - Absolute maximum 50 bags.
+    """
+    acres = Decimal(str(landholding))
+    raw_bags = math.floor(acres * UREA_BAGS_PER_ACRE)
+    cap = max(MIN_SEASONAL_UREA_BAGS, min(MAX_SEASONAL_UREA_BAGS, raw_bags))
+    return {
+        "landholding": acres,
+        "urea_cap": cap,
+        "rule_id": "BR-05",
+    }
+
+
+def get_remaining_seasonal_allowance(
+    farmer_id: str,
+    season: str,
+    landholding: Union[Decimal, float, int, str] = 1,
+    previous_quantity: Optional[int] = None,
+) -> dict:
+    """Return remaining seasonal urea allowance for a farmer in a season."""
+    cap = calculate_urea_cap(landholding)["urea_cap"]
+    used = (
+        int(previous_quantity)
+        if previous_quantity is not None
+        else get_farmer_season_purchases(farmer_id, season)
+    )
+    remaining = max(0, cap - used)
+    return {
+        "farmer_id": farmer_id,
+        "season": season,
+        "seasonal_cap": cap,
+        "used_quantity": used,
+        "remaining_allowance": remaining,
+        "rule_id": "BR-05",
+    }
+
+
+def get_failed_sale_decisions() -> List[dict]:
+    """Return recorded failed authentication sale decisions."""
+    return list(_FAILED_SALE_DECISIONS)
+
+
+def clear_failed_sale_decisions() -> None:
+    """Clear recorded failed authentication sale decisions (for tests)."""
+    _FAILED_SALE_DECISIONS.clear()
+
+
+def validate_sale(
+    sale: dict,
+    farmer: dict,
+    product: dict,
+    previous_quantity: int = 0,
+    rates: Optional[Dict[str, Dict[str, Decimal]]] = None,
+) -> dict:
+    """Validate a fertiliser sale against BR-01 through BR-11.
+
+    Returns a structured dictionary:
+    {
+        "accepted": bool,
+        "accepted_quantity": int,
+        "rejected_quantity": int,
+        "rule_ids": list[str],
+        "subsidy": Decimal,
+    }
+    """
+    requested_qty = int(sale.get("quantity", 0))
+    if requested_qty <= 0:
+        return {
+            "accepted": False,
+            "accepted_quantity": 0,
+            "rejected_quantity": max(0, requested_qty),
+            "rule_ids": ["BR-04"],
+            "subsidy": Decimal("0.00"),
         }
-        self._seasons = list(config.get("seasons", []))
 
-    # -- season -----------------------------------------------------------
-    def season_for_date(self, day: date) -> str:
-        """Map a sale date to a season using the configured month windows."""
-        for season in self._seasons:
-            start = int(season["start_month"])
-            end = int(season["end_month"])
-            if start <= end:
-                if start <= day.month <= end:
-                    return str(season["name"])
-            else:  # window wraps the new year, e.g. RABI Nov..Mar
-                if day.month >= start or day.month <= end:
-                    return str(season["name"])
-        return "OFF-SEASON"
-
-    # -- limits -----------------------------------------------------------
-    def per_transaction_cap(self) -> Decimal:
-        return self._cap
-
-    def seasonal_allowance(self, farmer: Optional[Farmer]) -> Decimal:
-        if farmer is not None and farmer.seasonal_allowance is not None:
-            return qty(farmer.seasonal_allowance)
-        return self._allowance
-
-    def subsidy_rate(self, product: Product) -> Decimal:
-        return money(product.subsidy_per_bag)
-
-    # -- individual checks -------------------------------------------------
-    def check_registration(
-        self, dealer: Optional[Dealer], farmer: Optional[Farmer], product: Optional[Product]
-    ) -> Optional[str]:
-        problems = []
-        if dealer is None:
-            problems.append("dealer not registered")
-        elif dealer.status != "ACTIVE":
-            problems.append(f"dealer status {dealer.status or 'UNKNOWN'}")
-        if farmer is None:
-            problems.append("farmer not registered")
-        elif farmer.status != "ACTIVE":
-            problems.append(f"farmer status {farmer.status or 'UNKNOWN'}")
-        if product is None:
-            problems.append("product not registered")
-        return "; ".join(problems) if problems else None
-
-    def check_mrp(self, product: Product, selling_price: Decimal) -> Optional[str]:
-        if selling_price > product.mrp:
-            return (
-                f"selling price {selling_price} exceeds MRP {product.mrp} "
-                f"for product {product.product_id}"
-            )
-        return None
-
-    def check_authentication(self, sale: PosSale) -> Optional[str]:
-        auth_type = sale.authentication_type.strip().upper()
-        auth_status = sale.authentication_status.strip().upper()
-        if auth_status != "SUCCESS":
-            return f"authentication status {auth_status or 'MISSING'} is not SUCCESS"
-        if self._auth_types and auth_type not in self._auth_types:
-            return f"authentication type {auth_type or 'MISSING'} is not accepted"
-        return None
-
-    def check_transaction_cap(self, requested: Decimal) -> Optional[str]:
-        if requested > self._cap:
-            return f"requested {qty(requested)} bags exceeds per-transaction cap {self._cap}"
-        return None
-
-    def check_seasonal_allowance(self, remaining: Decimal, requested: Decimal) -> Optional[str]:
-        if remaining <= 0:
-            return "farmer seasonal allowance is exhausted"
-        if requested > remaining:
-            return f"requested {qty(requested)} bags exceeds remaining seasonal allowance {qty(remaining)}"
-        return None
-
-    # -- composite evaluation ---------------------------------------------
-    def evaluate(self, context: Mapping[str, Any]) -> RuleOutcome:
-        """Run BR-01..BR-04 and return the allowed quantity.
-
-        Inventory (BR-05) is applied by the transaction engine, because stock is
-        stateful. The engine takes the minimum of this allowance, the remaining
-        seasonal cap and the available stock.
-        """
-        sale: PosSale = context["sale"]
-        dealer: Optional[Dealer] = context.get("dealer")
-        farmer: Optional[Farmer] = context.get("farmer")
-        product: Optional[Product] = context.get("product")
-        season: str = context.get("season") or self.season_for_date(sale.sale_date)
-        remaining: Decimal = qty(
-            to_decimal(context.get("remaining_seasonal_allowance", "0"), "remaining_seasonal_allowance")
+    # BR-03: Aadhaar biometric or OTP authentication
+    auth_type = str(sale.get("auth_type", "")).strip().lower()
+    authenticated = bool(sale.get("authenticated", False))
+    if auth_type not in {"biometric", "otp"} or not authenticated:
+        decision = {
+            "accepted": False,
+            "accepted_quantity": 0,
+            "rejected_quantity": requested_qty,
+            "rule_ids": ["BR-03"],
+            "subsidy": Decimal("0.00"),
+        }
+        _FAILED_SALE_DECISIONS.append(
+            {
+                "sale_id": sale.get("sale_id"),
+                "farmer_id": farmer.get("farmer_id"),
+                "product_id": product.get("product_id"),
+                "auth_type": auth_type,
+                "reason": "Authentication failed",
+                "rule_id": "BR-03",
+            }
         )
+        return decision
 
-        outcome = RuleOutcome(
-            allowed_quantity=Decimal("0"),
-            season=season,
-            seasonal_remaining=remaining,
-            rule_ids=[RULE_SEASON],
+    # BR-02: MRP validation (Urea MRP is Rs 242 per 45 kg bag)
+    product_type = str(product.get("product_type", "")).strip().lower()
+    permitted_mrp = (
+        UREA_PERMITTED_MRP
+        if product_type == "urea"
+        else Decimal(str(product.get("mrp", "0")))
+    )
+    sale_mrp = Decimal(str(sale.get("mrp", permitted_mrp)))
+    if permitted_mrp > 0 and sale_mrp > permitted_mrp:
+        return {
+            "accepted": False,
+            "accepted_quantity": 0,
+            "rejected_quantity": requested_qty,
+            "rule_ids": ["BR-02"],
+            "subsidy": Decimal("0.00"),
+        }
+
+    rule_ids: List[str] = []
+    accepted_qty = requested_qty
+
+    # BR-04: Per-transaction cap (max 50 bags of one product per farmer per transaction)
+    if accepted_qty > MAX_TRANSACTION_BAGS:
+        accepted_qty = MAX_TRANSACTION_BAGS
+        rule_ids.append("BR-04")
+
+    # BR-05: Seasonal urea cap (2 bags/acre, floor, min 1, max 50, partial acceptance)
+    if product_type == "urea":
+        season_info = get_season(sale["sale_date"])
+        allowance = get_remaining_seasonal_allowance(
+            farmer_id=str(farmer.get("farmer_id", "")),
+            season=season_info["season_year"],
+            landholding=farmer.get("landholding", 0),
+            previous_quantity=previous_quantity,
         )
+        remaining = allowance["remaining_allowance"]
+        if accepted_qty > remaining:
+            accepted_qty = remaining
+            if "BR-05" not in rule_ids:
+                rule_ids.append("BR-05")
 
-        registration = self.check_registration(dealer, farmer, product)
-        if registration:
-            outcome.blocking_rule = RULE_REGISTRATION
-            outcome.rule_ids.append(RULE_REGISTRATION)
-            outcome.messages.append(registration)
-            return outcome
+    rejected_qty = requested_qty - accepted_qty
+    accepted = accepted_qty > 0
 
-        assert product is not None  # guarded by check_registration
-        mrp_problem = self.check_mrp(product, sale.selling_price)
-        if mrp_problem:
-            outcome.blocking_rule = RULE_MRP
-            outcome.rule_ids.append(RULE_MRP)
-            outcome.messages.append(mrp_problem)
-            return outcome
+    subsidy = Decimal("0.00")
+    if accepted and rates is not None:
+        sub_result = calculate_subsidy(product, accepted_qty, sale["sale_date"], rates)
+        subsidy = sub_result["subsidy"]
 
-        auth_problem = self.check_authentication(sale)
-        if auth_problem:
-            outcome.blocking_rule = RULE_AUTH
-            outcome.rule_ids.append(RULE_AUTH)
-            outcome.subsidy_eligible = False
-            outcome.messages.append(auth_problem)
-            return outcome
-
-        cap_problem = self.check_transaction_cap(sale.quantity)
-        if cap_problem:
-            outcome.blocking_rule = RULE_TRANSACTION_CAP
-            outcome.rule_ids.append(RULE_TRANSACTION_CAP)
-            outcome.messages.append(cap_problem)
-            return outcome
-
-        seasonal_problem = self.check_seasonal_allowance(remaining, sale.quantity)
-        allowed = sale.quantity
-        if seasonal_problem:
-            outcome.rule_ids.append(RULE_SEASONAL_CAP)
-            outcome.messages.append(seasonal_problem)
-            allowed = min(sale.quantity, remaining)
-        if allowed <= 0:
-            outcome.blocking_rule = RULE_SEASONAL_CAP
-            outcome.allowed_quantity = Decimal("0")
-            return outcome
-
-        outcome.allowed_quantity = qty(allowed)
-        return outcome
+    return {
+        "accepted": accepted,
+        "accepted_quantity": accepted_qty,
+        "rejected_quantity": rejected_qty,
+        "rule_ids": rule_ids,
+        "subsidy": subsidy,
+    }

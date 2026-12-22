@@ -1,80 +1,47 @@
-"""Receipt acknowledgement (BR-07).
+"""Receipt acknowledgement management.
 
-A receipt is created for every manufacturer dispatch. It becomes saleable
-only after POS acknowledgement. The receipt book itself keeps no stock
-value; the engine moves acknowledged quantity into the stock ledger.
+Receipts become saleable only after POS acknowledgement.
+Unacknowledged receipts must never increase available book stock.
 """
 
-from __future__ import annotations
+from typing import Dict
 
-from decimal import Decimal
-from typing import Any, Optional
-
-from .models import Receipt, to_qty, utcnow
+_RECEIPTS: Dict[str, dict] = {}
 
 
-class ReceiptBook:
-    def __init__(self) -> None:
-        self._items: dict[str, Receipt] = {}
+def register_receipt(
+    receipt_id: str,
+    dealer_id: str,
+    product_id: str,
+    quantity: int,
+    manufacturer_id: str = "",
+) -> dict:
+    """Register an incoming receipt as unacknowledged."""
+    record = {
+        "receipt_id": receipt_id,
+        "dealer_id": dealer_id,
+        "product_id": product_id,
+        "quantity": int(quantity),
+        "manufacturer_id": manufacturer_id,
+        "acknowledged": False,
+    }
+    _RECEIPTS[receipt_id] = record
+    return dict(record)
 
-    def create(
-        self,
-        dispatch_id: str,
-        dealer_id: str,
-        product_id: str,
-        quantity: Any,
-        manufacturer_id: str = "",
-        mode: str = "truck",
-        receipt_id: str = "",
-    ) -> Receipt:
-        rid = receipt_id or f"RCPT-{dispatch_id}"
-        if rid in self._items:
-            raise ValueError(f"duplicate receipt_id: {rid}")
-        receipt = Receipt(
-            receipt_id=rid,
-            dispatch_id=dispatch_id,
-            manufacturer_id=manufacturer_id,
-            dealer_id=dealer_id,
-            product_id=product_id,
-            quantity=to_qty(quantity),
-            mode=mode,
-        )
-        self._items[rid] = receipt
-        return receipt
 
-    def get(self, receipt_id: str) -> Optional[Receipt]:
-        return self._items.get(receipt_id)
+def get_receipt(receipt_id: str) -> dict:
+    """Return a receipt record by ID."""
+    return _RECEIPTS.get(receipt_id, {})
 
-    def by_dispatch(self, dispatch_id: str) -> Optional[Receipt]:
-        for receipt in self._items.values():
-            if receipt.dispatch_id == dispatch_id:
-                return receipt
-        return None
 
-    def acknowledge(self, receipt_id: str) -> Receipt:
-        receipt = self._items.get(receipt_id)
-        if receipt is None:
-            raise KeyError(receipt_id)
-        if receipt.acknowledged_at is None:
-            receipt.acknowledged_at = utcnow()
-        return receipt
+def mark_receipt_acknowledged(receipt_id: str) -> dict:
+    """Mark a receipt as acknowledged and return the updated record."""
+    if receipt_id not in _RECEIPTS:
+        raise KeyError(f"Receipt not found: {receipt_id}")
+    _RECEIPTS[receipt_id]["acknowledged"] = True
+    return dict(_RECEIPTS[receipt_id])
 
-    def list(
-        self, dealer_id: Optional[str] = None, pending_only: bool = False
-    ) -> list[Receipt]:
-        items = list(self._items.values())
-        if dealer_id:
-            items = [r for r in items if r.dealer_id == dealer_id]
-        if pending_only:
-            items = [r for r in items if not r.acknowledged]
-        return items
 
-    def pending_quantity(self, dealer_id: Optional[str] = None) -> Decimal:
-        return sum(
-            (r.quantity for r in self.list(dealer_id, pending_only=True)), Decimal("0")
-        )
-
-    def acknowledged_quantity(self, dealer_id: Optional[str] = None) -> Decimal:
-        return sum(
-            (r.quantity for r in self.list(dealer_id) if r.acknowledged), Decimal("0")
-        )
+def reset_receipts() -> None:
+    """Clear in-memory receipts (useful for tests)."""
+    _RECEIPTS.clear()
