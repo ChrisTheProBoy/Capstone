@@ -1,144 +1,79 @@
-"""Product-wise stock ledger per dealer (BR-07).
+"""Product-wise dealer stock ledger."""
 
-Book stock = opening stock + acknowledged receipts - accepted sales
-             - outgoing transfers + incoming transfers.
+from typing import Dict, Tuple
 
-Only acknowledged receipts are recorded here. An unacknowledged receipt is
-therefore never saleable. Sale and transfer-out entries refuse to push the
-balance below zero, even when a caller bypasses the engine.
-"""
-
-from __future__ import annotations
-
-from decimal import Decimal
-from typing import Any, Iterable, Optional
-
-from .models import LedgerEntry, ZERO, to_decimal, to_qty, utcnow
-
-KIND_OPENING = "opening"
-KIND_RECEIPT = "receipt"
-KIND_SALE = "sale"
-KIND_TRANSFER_IN = "transfer_in"
-KIND_TRANSFER_OUT = "transfer_out"
-
-KINDS = (KIND_OPENING, KIND_RECEIPT, KIND_SALE, KIND_TRANSFER_IN, KIND_TRANSFER_OUT)
-OUTBOUND_KINDS = (KIND_SALE, KIND_TRANSFER_OUT)
+# (dealer_id, product_id) -> ledger entry
+_LEDGER: Dict[Tuple[str, str], dict] = {}
 
 
-class StockLedger:
-    """Append-only ledger with derived per dealer/product balances."""
-
-    def __init__(self) -> None:
-        self._entries: list[LedgerEntry] = []
-        self._seq = 0
-
-    # ------------------------------------------------------------------ writes
-    def record(
-        self,
-        dealer_id: str,
-        product_id: str,
-        kind: str,
-        quantity: Any,
-        reference: str = "",
-        manufacturer_id: str = "",
-    ) -> LedgerEntry:
-        if kind not in KINDS:
-            raise ValueError(f"unknown ledger kind: {kind}")
-        qty = to_qty(quantity)
-        if qty < ZERO:
-            raise ValueError("ledger quantity must not be negative")
-        if kind in OUTBOUND_KINDS:
-            available = self.balance(dealer_id, product_id)["book_stock"]
-            if qty > available:
-                raise ValueError(
-                    f"stock gate: {qty} exceeds available {available} "
-                    f"for {dealer_id}/{product_id}"
-                )
-        self._seq += 1
-        entry = LedgerEntry(
-            entry_id=f"LED-{self._seq:05d}",
-            dealer_id=dealer_id,
-            product_id=product_id,
-            kind=kind,
-            quantity=qty,
-            reference=reference,
-            manufacturer_id=manufacturer_id,
-            created_at=utcnow(),
-        )
-        self._entries.append(entry)
-        return entry
-
-    def set_opening(
-        self, dealer_id: str, product_id: str, quantity: Any, reference: str = "opening"
-    ) -> LedgerEntry:
-        """Set the opening stock. A later call replaces the opening value."""
-        qty = to_qty(quantity)
-        if qty < ZERO:
-            raise ValueError("opening stock must not be negative")
-        for entry in self._entries:
-            if (
-                entry.kind == KIND_OPENING
-                and entry.dealer_id == dealer_id
-                and entry.product_id == product_id
-            ):
-                entry.quantity = qty
-                return entry
-        return self.record(
-            dealer_id, product_id, KIND_OPENING, qty, reference=reference
-        )
-
-    # ------------------------------------------------------------------- reads
-    def balance(self, dealer_id: str, product_id: str) -> dict:
-        opening = receipts = sales = incoming = outgoing = ZERO
-        count = 0
-        for entry in self._entries:
-            if entry.dealer_id != dealer_id or entry.product_id != product_id:
-                continue
-            count += 1
-            if entry.kind == KIND_OPENING:
-                opening += entry.quantity
-            elif entry.kind == KIND_RECEIPT:
-                receipts += entry.quantity
-            elif entry.kind == KIND_SALE:
-                sales += entry.quantity
-            elif entry.kind == KIND_TRANSFER_IN:
-                incoming += entry.quantity
-            elif entry.kind == KIND_TRANSFER_OUT:
-                outgoing += entry.quantity
-        book_stock = opening + receipts - sales - outgoing + incoming
-        return {
-            "dealer_id": dealer_id,
-            "product_id": product_id,
-            "opening_stock": opening,
-            "acknowledged_receipts": receipts,
-            "accepted_sales": sales,
-            "incoming_transfers": incoming,
-            "outgoing_transfers": outgoing,
-            "book_stock": book_stock,
-            "entry_count": count,
+def _ensure_entry(dealer_id: str, product_id: str) -> dict:
+    key = (dealer_id, product_id)
+    if key not in _LEDGER:
+        _LEDGER[key] = {
+            "opening_stock": 0,
+            "receipts": 0,
+            "sales": 0,
+            "outgoing_transfers": 0,
+            "incoming_transfers": 0,
         }
+    return _LEDGER[key]
 
-    def keys(self) -> list[tuple[str, str]]:
-        return sorted({(e.dealer_id, e.product_id) for e in self._entries})
 
-    def entries(
-        self,
-        dealer_id: Optional[str] = None,
-        product_id: Optional[str] = None,
-        kind: Optional[str] = None,
-        limit: Optional[int] = None,
-    ) -> list[LedgerEntry]:
-        rows: Iterable[LedgerEntry] = self._entries
-        if dealer_id is not None:
-            rows = [e for e in rows if e.dealer_id == dealer_id]
-        if product_id is not None:
-            rows = [e for e in rows if e.product_id == product_id]
-        if kind is not None:
-            rows = [e for e in rows if e.kind == kind]
-        rows = list(rows)
-        if limit is not None:
-            rows = rows[-limit:]
-        return rows
+def set_opening_stock(dealer_id: str, product_id: str, quantity: int) -> dict:
+    """Set opening stock for a dealer and product."""
+    entry = _ensure_entry(dealer_id, product_id)
+    entry["opening_stock"] = int(quantity)
+    return dict(entry)
 
-    def total_book_stock(self) -> Decimal:
-        return sum((self.balance(d, p)["book_stock"] for d, p in self.keys()), ZERO)
+
+def add_acknowledged_receipt(dealer_id: str, product_id: str, quantity: int) -> dict:
+    """Record acknowledged receipt quantity into the ledger."""
+    entry = _ensure_entry(dealer_id, product_id)
+    entry["receipts"] += int(quantity)
+    return dict(entry)
+
+
+def record_sale_deduction(dealer_id: str, product_id: str, quantity: int) -> dict:
+    """Record accepted POS sale deduction."""
+    entry = _ensure_entry(dealer_id, product_id)
+    entry["sales"] += int(quantity)
+    return dict(entry)
+
+
+def record_outgoing_transfer(dealer_id: str, product_id: str, quantity: int) -> dict:
+    """Record outgoing dealer-to-dealer transfer."""
+    entry = _ensure_entry(dealer_id, product_id)
+    entry["outgoing_transfers"] += int(quantity)
+    return dict(entry)
+
+
+def record_incoming_transfer(dealer_id: str, product_id: str, quantity: int) -> dict:
+    """Record incoming dealer-to-dealer transfer."""
+    entry = _ensure_entry(dealer_id, product_id)
+    entry["incoming_transfers"] += int(quantity)
+    return dict(entry)
+
+
+def get_book_stock(dealer_id: str, product_id: str) -> int:
+    """Calculate book stock:
+
+    Opening stock + Receipts - Sales - Outgoing transfers + Incoming transfers
+    """
+    entry = _ensure_entry(dealer_id, product_id)
+    return (
+        entry["opening_stock"]
+        + entry["receipts"]
+        - entry["sales"]
+        - entry["outgoing_transfers"]
+        + entry["incoming_transfers"]
+    )
+
+
+def get_ledger_entry(dealer_id: str, product_id: str) -> dict:
+    """Return a copy of the ledger entry."""
+    return dict(_ensure_entry(dealer_id, product_id))
+
+
+def reset_ledger() -> None:
+    """Clear in-memory ledger (useful for tests)."""
+    _LEDGER.clear()

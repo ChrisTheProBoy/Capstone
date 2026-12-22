@@ -1,83 +1,67 @@
-"""Monthly stock reconciliation and subsidy recovery (BR-08).
+"""Monthly stock reconciliation and subsidy recovery (BR-08)."""
 
-Book stock = opening + receipts - sales - outgoing transfers + incoming transfers
-Variance   = book stock - physical stock
-Tolerance  = 0.5% of monthly throughput (exactly 0.5% is tolerated)
-Excess     = max(0, variance - tolerance)
-Recovery   = excess bags * subsidy per bag
-"""
+import csv
+from decimal import Decimal, ROUND_HALF_UP
+from pathlib import Path
+from typing import Dict, Union
 
-from __future__ import annotations
+from src.stock_ledger import get_book_stock
 
-from decimal import Decimal
-from typing import Any, Optional
-
-from .config import BR_RECONCILIATION, TOLERANCE_RATE
-from .models import ZERO, to_decimal, to_money, to_qty
+TOLERANCE_RATE = Decimal("0.005")  # 0.5%
+PAISE = Decimal("0.01")
 
 
-def compute_reconciliation(
-    book_stock: Any,
-    physical_stock: Any,
-    throughput: Any,
-    subsidy_per_bag: Any = ZERO,
-    tolerance_rate: Any = TOLERANCE_RATE,
-) -> dict:
-    """Pure calculation used by the engine and the claims module."""
-    book = to_qty(book_stock)
-    physical = to_qty(physical_stock)
-    monthly_throughput = to_qty(throughput)
-    rate = to_decimal(tolerance_rate, "tolerance_rate")
-    subsidy = to_decimal(subsidy_per_bag, "subsidy_per_bag")
-
-    if book < ZERO or physical < ZERO or monthly_throughput < ZERO:
-        raise ValueError("stocks and throughput must not be negative")
-    if rate < ZERO or subsidy < ZERO:
-        raise ValueError("tolerance rate and subsidy must not be negative")
-
-    variance = book - physical
-    tolerance = (monthly_throughput * rate).quantize(Decimal("0.001"))
-    excess_bags = max(ZERO, variance - tolerance).quantize(Decimal("0.001"))
-    recovery_amount = to_money(excess_bags * subsidy)
-
-    return {
-        "book_stock": book,
-        "physical_stock": physical,
-        "variance": variance,
-        "throughput": monthly_throughput,
-        "tolerance": tolerance,
-        "tolerance_rate": rate,
-        "excess_bags": excess_bags,
-        "subsidy_per_bag": subsidy,
-        "recovery_amount": recovery_amount,
-        "within_tolerance": variance <= tolerance,
-        "rule_ids": [BR_RECONCILIATION],
-    }
+def load_physical_counts(path: Union[str, Path]) -> Dict[tuple, int]:
+    """Load monthly physical stock counts from CSV keyed by (dealer_id, product_id)."""
+    counts: Dict[tuple, int] = {}
+    with open(path, mode="r", newline="", encoding="utf-8-sig") as f:
+        reader = csv.DictReader(f)
+        for row in reader:
+            dealer_id = (row.get("dealer_id") or "").strip()
+            product_id = (row.get("product_id") or "").strip()
+            if not dealer_id or not product_id:
+                continue
+            counts[(dealer_id, product_id)] = int(row.get("physical_stock") or 0)
+    return counts
 
 
-def build_recovery_details(
+def reconcile_stock(
     dealer_id: str,
     product_id: str,
-    manufacturer_id: Optional[str],
-    period: Optional[str],
-    result: dict,
+    physical_stock: int,
+    throughput: int,
+    subsidy_per_bag: Union[Decimal, float, int, str] = Decimal("0"),
+    manufacturer_id: str = "",
 ) -> dict:
-    """Structured recovery record for the claims module."""
+    """Reconcile book stock against physical stock (BR-08).
+
+    - Variance = Book stock - Physical stock
+    - Tolerance = 0.5% of monthly throughput (exact 0.5% is tolerated)
+    - Recovery begins only when variance > tolerance
+    """
+    book_stock = get_book_stock(dealer_id, product_id)
+    variance = Decimal(book_stock - int(physical_stock))
+    tolerance = (Decimal(str(throughput)) * TOLERANCE_RATE)
+
+    if variance > tolerance:
+        excess_bags = variance - tolerance
+        rule_ids = ["BR-08"]
+    else:
+        excess_bags = Decimal("0")
+        rule_ids = []
+
+    sub_bag = Decimal(str(subsidy_per_bag))
+    recovery_amount = (excess_bags * sub_bag).quantize(PAISE, rounding=ROUND_HALF_UP)
+
     return {
         "dealer_id": dealer_id,
         "product_id": product_id,
         "manufacturer_id": manufacturer_id,
-        "period": period,
-        "book_stock": result["book_stock"],
-        "physical_stock": result["physical_stock"],
-        "variance": result["variance"],
-        "throughput": result["throughput"],
-        "tolerance": result["tolerance"],
-        "tolerance_rate": result["tolerance_rate"],
-        "excess_bags": result["excess_bags"],
-        "subsidy_per_bag": result["subsidy_per_bag"],
-        "recovery_amount": result["recovery_amount"],
-        "recovery_required": result["recovery_amount"] > ZERO,
-        "within_tolerance": result["within_tolerance"],
-        "rule_ids": list(result["rule_ids"]),
+        "book_stock": book_stock,
+        "physical_stock": int(physical_stock),
+        "variance": variance,
+        "tolerance": tolerance,
+        "excess_bags": excess_bags,
+        "recovery_amount": recovery_amount,
+        "rule_ids": rule_ids,
     }
